@@ -63,7 +63,7 @@ public class TestGenerationStage {
                 return;
             }
 
-            support.markCompleted(sagaId, STAGE);
+            support.markCompleted(sagaId, STAGE, revision);
 
             support.publisher().publish(SagaTopics.TEST_GENERATION_COMPLETED,
                     StageEvent.of(sagaId, STAGE, StageEventType.COMPLETED, revision,

@@ -37,6 +37,17 @@ public class StageExecution {
     @Column(name = "attempt_count", nullable = false)
     private int attemptCount;
 
+    /**
+     * The saga revision this stage most recently COMPLETED for. Compared
+     * against an incoming event's own revision (not the saga's current,
+     * possibly-already-bumped, global revision counter) to decide whether
+     * a given event is a duplicate delivery of already-done work or a
+     * genuinely new re-plan that must be reprocessed. See
+     * StageRuntimeSupport.alreadyCompletedForRevision.
+     */
+    @Column(name = "completed_revision", nullable = false)
+    private int completedRevision = -1;
+
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
 

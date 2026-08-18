@@ -80,7 +80,7 @@ public class DesignStage {
                 return;
             }
 
-            support.markCompleted(sagaId, STAGE);
+            support.markCompleted(sagaId, STAGE, revision);
 
             support.publisher().publish(SagaTopics.DESIGN_COMPLETED,
                     StageEvent.of(sagaId, STAGE, StageEventType.COMPLETED, revision,

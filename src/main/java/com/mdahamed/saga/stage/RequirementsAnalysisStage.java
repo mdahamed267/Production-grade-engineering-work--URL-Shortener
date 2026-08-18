@@ -82,9 +82,9 @@ public class RequirementsAnalysisStage {
                 return;
             }
 
-            support.markCompleted(sagaId, STAGE);
-
             int newRevision = ((Number) merged.getOrDefault("revision", 0)).intValue();
+            support.markCompleted(sagaId, STAGE, newRevision);
+
             support.publisher().publish(SagaTopics.REQUIREMENTS_COMPLETED,
                     StageEvent.of(sagaId, STAGE, StageEventType.COMPLETED, newRevision,
                             "Requirements normalized: " + analysis.get("clarifications"), merged));

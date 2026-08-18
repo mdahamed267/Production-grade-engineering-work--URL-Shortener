@@ -75,7 +75,7 @@ public class IntegrationAggregatorStage {
 
         support.beginAttempt(sagaId, STAGE);
         Map<String, Object> merged = support.mergeContext(sagaId, Map.of("integrationSyncedAt", java.time.Instant.now().toString()));
-        support.markCompleted(sagaId, STAGE);
+        support.markCompleted(sagaId, STAGE, revision);
 
         support.publisher().publish(SagaTopics.INTEGRATION_READY,
                 StageEvent.of(sagaId, STAGE, StageEventType.COMPLETED, revision,

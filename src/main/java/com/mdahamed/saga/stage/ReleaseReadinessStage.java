@@ -101,7 +101,7 @@ public class ReleaseReadinessStage {
             return;
         }
 
-        support.markCompleted(sagaId, STAGE);
+        support.markCompleted(sagaId, STAGE, revision);
         support.updateSagaStatus(sagaId, SagaStatus.COMPLETED, STAGE);
 
         support.publisher().publish(SagaTopics.SAGA_COMPLETED,

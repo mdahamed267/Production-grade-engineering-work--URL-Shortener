@@ -66,7 +66,7 @@ public class TestingStage {
                 return;
             }
 
-            support.markCompleted(sagaId, STAGE);
+            support.markCompleted(sagaId, STAGE, revision);
 
             support.publisher().publish(SagaTopics.TESTING_COMPLETED,
                     StageEvent.of(sagaId, STAGE, StageEventType.COMPLETED, revision,

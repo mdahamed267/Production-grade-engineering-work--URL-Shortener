@@ -83,7 +83,7 @@ public class ImplementationStage {
                 return;
             }
 
-            support.markCompleted(sagaId, STAGE);
+            support.markCompleted(sagaId, STAGE, revision);
 
             support.publisher().publish(SagaTopics.IMPLEMENTATION_COMPLETED,
                     StageEvent.of(sagaId, STAGE, StageEventType.COMPLETED, revision,

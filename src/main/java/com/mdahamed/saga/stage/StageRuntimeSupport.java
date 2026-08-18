@@ -60,23 +60,24 @@ public class StageRuntimeSupport {
     }
 
     /**
-     * Returns true if this (saga, stage) has already reached COMPLETED and
-     * the incoming event is not a newer revision - i.e. this is a duplicate
-     * delivery or an already-processed step, not a re-plan. Consumers use
+     * Returns true if this (saga, stage) has already reached COMPLETED for
+     * this exact revision (or a newer one) - i.e. this is a duplicate
+     * delivery of already-done work, not a genuine re-plan. Consumers use
      * this to stay idempotent under at-least-once delivery.
+     *
+     * Deliberately compares against the revision THIS STAGE last completed
+     * (stage_executions.completed_revision), not the saga's current global
+     * revision counter: that counter is bumped by SagaLifecycleService
+     * BEFORE the re-plan event is even published, so comparing against it
+     * would make every stage think it's already up to date the instant a
+     * re-plan is triggered, defeating re-planning entirely.
      */
     @Transactional
     public boolean alreadyCompletedForRevision(UUID sagaId, String stageName, int incomingRevision) {
         return stageExecutionRepository.findBySagaIdAndStageName(sagaId, stageName)
                 .filter(se -> StageStatus.COMPLETED.equals(se.getStatus()))
-                .filter(se -> incomingRevision <= revisionOf(sagaId))
+                .filter(se -> se.getCompletedRevision() >= incomingRevision)
                 .isPresent();
-    }
-
-    private int revisionOf(UUID sagaId) {
-        Map<String, Object> ctx = readContext(sagaId);
-        Object rev = ctx.get("revision");
-        return rev instanceof Number n ? n.intValue() : 0;
     }
 
     /**
@@ -115,10 +116,11 @@ public class StageRuntimeSupport {
     }
 
     @Transactional
-    public void markCompleted(UUID sagaId, String stageName) {
+    public void markCompleted(UUID sagaId, String stageName, int revision) {
         stageExecutionRepository.findBySagaIdAndStageName(sagaId, stageName).ifPresent(se -> {
             se.setStatus(StageStatus.COMPLETED);
             se.setCompletedAt(Instant.now());
+            se.setCompletedRevision(Math.max(revision, se.getCompletedRevision()));
             stageExecutionRepository.save(se);
             if (se.getStartedAt() != null) {
                 meterRegistry.timer("saga.stage.duration", "stage", stageName)
