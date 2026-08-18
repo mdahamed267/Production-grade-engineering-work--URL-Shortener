@@ -11,6 +11,7 @@ import com.mdahamed.saga.guardrail.GuardrailService;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -49,6 +51,7 @@ public class StageRuntimeSupport {
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
+    private final StageExecutionCreator stageExecutionCreator;
 
     public boolean isSafeStopped(UUID sagaId) {
         return sagaInstanceRepository.findById(sagaId)
@@ -76,17 +79,34 @@ public class StageRuntimeSupport {
         return rev instanceof Number n ? n.intValue() : 0;
     }
 
+    /**
+     * Multiple stage components can legitimately race to first touch the
+     * same (saga, stage) row - most notably IntegrationAggregatorStage,
+     * whose two listener methods (implementation-completed and
+     * test-generation-completed) run on independent consumer threads and
+     * can both attempt to create the aggregator's own stage_execution row
+     * at nearly the same time. The DB unique constraint on
+     * (saga_id, stage_name) is the actual source of truth that prevents a
+     * duplicate row; on a race this catches the constraint violation and
+     * falls back to updating the row the other thread just created instead
+     * of failing the whole stage.
+     */
     @Transactional
     public StageExecution beginAttempt(UUID sagaId, String stageName) {
-        StageExecution execution = stageExecutionRepository.findBySagaIdAndStageName(sagaId, stageName)
-                .orElseGet(() -> {
-                    StageExecution se = new StageExecution();
-                    se.setSagaId(sagaId);
-                    se.setStageName(stageName);
-                    se.setStatus(StageStatus.PENDING);
-                    se.setAttemptCount(0);
-                    return se;
-                });
+        Optional<StageExecution> existing = stageExecutionRepository.findBySagaIdAndStageName(sagaId, stageName);
+        if (existing.isPresent()) {
+            return touchRunning(existing.get());
+        }
+        try {
+            return touchRunning(stageExecutionCreator.createPending(sagaId, stageName));
+        } catch (DataIntegrityViolationException raceLostToAnotherThread) {
+            StageExecution winner = stageExecutionRepository.findBySagaIdAndStageName(sagaId, stageName)
+                    .orElseThrow(() -> raceLostToAnotherThread);
+            return touchRunning(winner);
+        }
+    }
+
+    private StageExecution touchRunning(StageExecution execution) {
         execution.setStatus(StageStatus.RUNNING);
         if (execution.getStartedAt() == null) {
             execution.setStartedAt(Instant.now());

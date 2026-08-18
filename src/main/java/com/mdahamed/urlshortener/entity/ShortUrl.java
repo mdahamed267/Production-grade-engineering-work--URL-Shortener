@@ -32,7 +32,15 @@ public class ShortUrl {
     @SequenceGenerator(name = "short_urls_seq", sequenceName = "short_urls_id_seq", allocationSize = 1)
     private Long id;
 
-    @Column(name = "short_code", nullable = false, unique = true, length = 64)
+    /**
+     * Nullable at the JPA/DB level by design: for auto-generated codes the
+     * value can only be computed once {@link #id} is known (a Base62
+     * encoding of it), so it is assigned via an explicit UPDATE right after
+     * the row is inserted, within the same transaction/request - see
+     * ShortUrlService. It is never left null once a create request
+     * completes.
+     */
+    @Column(name = "short_code", unique = true, length = 64)
     private String shortCode;
 
     @Column(name = "original_url", nullable = false, columnDefinition = "TEXT")

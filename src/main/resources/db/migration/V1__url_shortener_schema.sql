@@ -8,9 +8,16 @@ CREATE TABLE api_clients (
     CONSTRAINT uq_api_clients_api_key UNIQUE (api_key)
 );
 
+-- short_code is nullable at the schema level even though every row has one
+-- in practice: it is assigned via a second UPDATE statement, once the
+-- BIGSERIAL id is known, so the auto-generated code can be a Base62
+-- encoding of that id (see ShortUrlService). The brief transient nullable
+-- window is confined to a single request's transaction. NULLs never
+-- conflict with the uq_short_urls_short_code unique constraint (standard
+-- SQL NULL semantics), so this is safe under concurrency.
 CREATE TABLE short_urls (
     id              BIGSERIAL PRIMARY KEY,
-    short_code      VARCHAR(64)  NOT NULL,
+    short_code      VARCHAR(64),
     original_url    TEXT         NOT NULL,
     custom_alias    BOOLEAN      NOT NULL DEFAULT FALSE,
     owner_api_key   VARCHAR(64),

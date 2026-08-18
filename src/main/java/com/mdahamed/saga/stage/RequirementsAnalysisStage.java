@@ -74,14 +74,14 @@ public class RequirementsAnalysisStage {
 
         try {
             Map<String, Object> analysis = support.withRetry(sagaId, STAGE, () -> analyze(saga.getRequirementText()));
+            Map<String, Object> merged = support.mergeContext(sagaId, analysis);
 
-            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, saga.getRequirementText(), analysis);
+            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, saga.getRequirementText(), merged);
             if (!guardrail.passed()) {
                 support.recordGuardrailBlocked(sagaId, STAGE, guardrail.reason());
                 return;
             }
 
-            Map<String, Object> merged = support.mergeContext(sagaId, analysis);
             support.markCompleted(sagaId, STAGE);
 
             int newRevision = ((Number) merged.getOrDefault("revision", 0)).intValue();

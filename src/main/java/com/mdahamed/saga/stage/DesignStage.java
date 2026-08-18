@@ -72,14 +72,14 @@ public class DesignStage {
 
         try {
             Map<String, Object> design = support.withRetry(sagaId, STAGE, () -> designFrom(upstreamContext));
+            Map<String, Object> merged = support.mergeContext(sagaId, design);
 
-            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, design);
+            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, merged);
             if (!guardrail.passed()) {
                 support.recordGuardrailBlocked(sagaId, STAGE, guardrail.reason());
                 return;
             }
 
-            Map<String, Object> merged = support.mergeContext(sagaId, design);
             support.markCompleted(sagaId, STAGE);
 
             support.publisher().publish(SagaTopics.DESIGN_COMPLETED,

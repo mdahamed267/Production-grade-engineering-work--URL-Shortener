@@ -15,7 +15,11 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // Scoped to the shortener's own client-facing API, not the saga
+        // orchestration/observability endpoints (status polling, audit
+        // trail, metrics) which are internal tooling, not the rate-limited
+        // product surface.
         registry.addInterceptor(new RateLimitInterceptor(rateLimiterService))
-                .addPathPatterns("/api/v1/**");
+                .addPathPatterns("/api/v1/short-urls/**");
     }
 }

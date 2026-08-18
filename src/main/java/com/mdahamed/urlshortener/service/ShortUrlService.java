@@ -60,22 +60,40 @@ public class ShortUrlService {
         entity.setCustomAlias(alias != null);
         entity.setActive(true);
 
-        // First save: persist() assigns the id from the DB sequence
-        // immediately (SEQUENCE generator strategy), before any INSERT is
-        // physically flushed. No flush happens here.
-        shortUrlRepository.save(entity);
-        Long id = entity.getId();
-        String shortCode = (alias != null) ? alias : Base62Encoder.encode(id);
-        entity.setShortCode(shortCode);
+        if (alias != null) {
+            // The final short_code is already known (the alias itself),
+            // so it can be set before this entity is ever persisted -
+            // a single INSERT carries the correct value, no ambiguity.
+            entity.setShortCode(alias);
+        }
 
         try {
-            // Explicit flush so a unique-constraint race on short_code is
-            // caught here, inside this method, rather than surfacing at
-            // transaction-commit time after the caller already got a
-            // (wrong) response.
+            // Explicit flush (not a bare save()) so the physical INSERT
+            // happens now, inside this method: a unique-constraint race on
+            // short_code is caught here rather than surfacing later at
+            // transaction-commit time, after the caller already got a
+            // (wrong) response. For the auto-generated-code path this also
+            // guarantees the id-assigning INSERT has actually landed
+            // before we issue the follow-up UPDATE below.
             shortUrlRepository.saveAndFlush(entity);
         } catch (DataIntegrityViolationException ex) {
-            throw new AliasAlreadyExistsException(shortCode);
+            throw new AliasAlreadyExistsException(alias);
+        }
+
+        String shortCode = alias;
+        if (alias == null) {
+            // Auto-generated codes can only be computed from the
+            // DB-assigned id, which is only known after the row exists -
+            // hence a follow-up explicit UPDATE rather than mutating the
+            // already-flushed entity and hoping a later flush picks it up.
+            Long id = entity.getId();
+            shortCode = Base62Encoder.encode(id);
+            try {
+                shortUrlRepository.assignShortCode(id, shortCode, java.time.Instant.now());
+            } catch (DataIntegrityViolationException ex) {
+                throw new AliasAlreadyExistsException(shortCode);
+            }
+            entity.setShortCode(shortCode);
         }
 
         ShortUrlResponse response = ShortUrlResponse.from(entity, baseUrl);

@@ -55,14 +55,14 @@ public class TestGenerationStage {
 
         try {
             Map<String, Object> testPlan = support.withRetry(sagaId, STAGE, () -> generateTestPlan(upstreamContext));
+            Map<String, Object> merged = support.mergeContext(sagaId, testPlan);
 
-            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, testPlan);
+            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, merged);
             if (!guardrail.passed()) {
                 support.recordGuardrailBlocked(sagaId, STAGE, guardrail.reason());
                 return;
             }
 
-            Map<String, Object> merged = support.mergeContext(sagaId, testPlan);
             support.markCompleted(sagaId, STAGE);
 
             support.publisher().publish(SagaTopics.TEST_GENERATION_COMPLETED,

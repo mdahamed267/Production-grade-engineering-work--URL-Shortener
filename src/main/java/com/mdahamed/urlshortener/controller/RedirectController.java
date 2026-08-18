@@ -24,7 +24,10 @@ public class RedirectController {
     private final ShortUrlService shortUrlService;
     private final ClickAnalyticsService clickAnalyticsService;
 
-    @GetMapping("/{shortCode:[A-Za-z0-9_-]{3,64}}")
+    // Base62(sequenceValue) is a single character for ids 0-61, so the
+    // minimum length here must allow that - only the upper bound (64) is a
+    // real constraint (matches short_urls.short_code column width).
+    @GetMapping("/{shortCode:[A-Za-z0-9_-]{1,64}}")
     public ResponseEntity<Void> redirect(@PathVariable String shortCode, HttpServletRequest request) {
         // Cache-aside read: findActiveByShortCode is @Cacheable, so most
         // redirects never touch the database.

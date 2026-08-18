@@ -72,13 +72,17 @@ public class ImplementationStage {
         try {
             Map<String, Object> implementation = support.withRetry(sagaId, STAGE, () -> implement(upstreamContext));
 
-            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, implementation);
+            // Guardrails must see the FULL accumulated saga context (e.g.
+            // destructiveChange, set back at saga start), not just this
+            // stage's own incremental output - merge first, then evaluate.
+            Map<String, Object> merged = support.mergeContext(sagaId, implementation);
+
+            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, merged);
             if (!guardrail.passed()) {
                 support.recordGuardrailBlocked(sagaId, STAGE, guardrail.reason());
                 return;
             }
 
-            Map<String, Object> merged = support.mergeContext(sagaId, implementation);
             support.markCompleted(sagaId, STAGE);
 
             support.publisher().publish(SagaTopics.IMPLEMENTATION_COMPLETED,

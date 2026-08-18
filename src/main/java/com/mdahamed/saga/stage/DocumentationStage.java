@@ -49,14 +49,14 @@ public class DocumentationStage {
 
         try {
             Map<String, Object> docs = support.withRetry(sagaId, STAGE, () -> generateDocs(upstreamContext));
+            Map<String, Object> merged = support.mergeContext(sagaId, docs);
 
-            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, docs);
+            GuardrailResult guardrail = support.evaluateGuardrails(STAGE, null, merged);
             if (!guardrail.passed()) {
                 support.recordGuardrailBlocked(sagaId, STAGE, guardrail.reason());
                 return;
             }
 
-            Map<String, Object> merged = support.mergeContext(sagaId, docs);
             support.markCompleted(sagaId, STAGE);
 
             support.publisher().publish(SagaTopics.DOCUMENTATION_COMPLETED,

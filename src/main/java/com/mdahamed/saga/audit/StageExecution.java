@@ -14,7 +14,8 @@ import java.util.UUID;
  * are needed here.
  */
 @Entity
-@Table(name = "stage_executions")
+@Table(name = "stage_executions",
+        uniqueConstraints = @UniqueConstraint(name = "uq_stage_executions_saga_stage", columnNames = {"saga_id", "stage_name"}))
 @Getter
 @Setter
 public class StageExecution {

@@ -41,7 +41,7 @@ public class ClickAnalyticsService {
                     .build();
             clickEventRepository.save(event);
             // Re-sync the denormalized summary column on the persisted record.
-            shortUrlRepository.incrementClickCount(shortUrlId);
+            shortUrlRepository.incrementClickCount(shortUrlId, Instant.now());
         } catch (Exception ex) {
             // Analytics is best-effort: never let a failure here surface to
             // the redirect caller, but do log it for observability.
