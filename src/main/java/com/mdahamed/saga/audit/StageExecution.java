@@ -1,0 +1,47 @@
+package com.mdahamed.saga.audit;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Tracks the lifecycle of one (saga, stage) pair. Primary key is a
+ * DB-generated surrogate id - saga_id + stage_name is a unique business key
+ * enforced by a DB constraint, not the JPA @Id, so no Persistable gymnastics
+ * are needed here.
+ */
+@Entity
+@Table(name = "stage_executions")
+@Getter
+@Setter
+public class StageExecution {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "stage_executions_seq")
+    @SequenceGenerator(name = "stage_executions_seq", sequenceName = "stage_executions_id_seq", allocationSize = 1)
+    private Long id;
+
+    @Column(name = "saga_id", nullable = false)
+    private UUID sagaId;
+
+    @Column(name = "stage_name", nullable = false)
+    private String stageName;
+
+    @Column(name = "status", nullable = false)
+    private String status;
+
+    @Column(name = "attempt_count", nullable = false)
+    private int attemptCount;
+
+    @Column(name = "last_error", columnDefinition = "TEXT")
+    private String lastError;
+
+    @Column(name = "started_at")
+    private Instant startedAt;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+}
